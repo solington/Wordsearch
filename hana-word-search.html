@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hana’s Word Search</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;700&family=Pacifico&display=swap">
+<style>
+:root{--bg:#ffe3ec;--paper:#fffdfd;--ink:#2a1620;--muted:#7d5a69;--line:#c9a9b6;--hit:#ff3d81;--sel:#ffc2d6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2b1521;--paper:#3a2230;--ink:#fde8ef;--muted:#d0a9b9;--line:#6b4a5c;--sel:#7a3550;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#2b1521;--paper:#3a2230;--ink:#fde8ef;--muted:#d0a9b9;--line:#6b4a5c;--sel:#7a3550;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Fredoka",system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:16px;overflow-x:hidden}
+.paper{position:relative;width:min(440px,100%);background:var(--paper);border:3px solid var(--ink);padding:22px 16px 26px;text-align:center}
+.bg{position:absolute;color:var(--hit);opacity:.18;pointer-events:none;user-select:none}
+h1{margin:0;line-height:.95;font-weight:700;font-size:clamp(2.6rem,15vw,4.2rem);color:var(--hit);-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;letter-spacing:.02em}
+.script{font-family:"Pacifico","Segoe Script",cursive;font-size:clamp(1.7rem,8vw,2.4rem);margin:4px 0 12px;line-height:1.2}
+.q{margin:0 0 4px;font-size:1.05rem}
+.tip{margin:0 0 14px;font-size:.95rem;color:var(--ink);opacity:.8}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);width:min(340px,100%);margin:0 auto;border:1.5px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+#grid.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.cell{aspect-ratio:1;display:grid;place-items:center;border:1px solid var(--line);font-size:clamp(1.1rem,6vw,1.6rem);font-weight:600;text-transform:uppercase;cursor:pointer;margin:-.5px}
+.cell.sel{background:var(--sel)}
+.cell.found{background:var(--hit);color:#fff;font-weight:700}
+.list{margin:18px 0 0;color:var(--muted);font-size:1rem}
+#win{margin-top:16px;padding:14px 8px 4px}
+#win[hidden]{display:none}
+#win{margin-top:22px}
+.pop{position:fixed;inset:0;background:rgba(40,15,28,.6);display:grid;place-items:center;padding:20px;z-index:20}
+.pop[hidden]{display:none}
+.pop .card{background:var(--paper);border:3px solid var(--ink);padding:26px 20px 22px;text-align:center;width:min(360px,100%);animation:pop .5s ease-out}
+.pop p{font-family:"Pacifico","Segoe Script",cursive;font-size:clamp(1.3rem,6vw,1.6rem);line-height:1.45;color:var(--hit);margin:0 0 18px}
+.pop button{font:inherit;background:var(--hit);color:#fff;border:0;border-radius:999px;padding:8px 26px;cursor:pointer}
+.pop button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#win .big{font-family:"Pacifico","Segoe Script",cursive;font-size:clamp(1.7rem,8vw,2.3rem);color:var(--hit);line-height:1.25;animation:pop .6s ease-out}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 16px);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+#toast.on{opacity:1}
+.heart{position:fixed;bottom:-30px;color:var(--hit);pointer-events:none;animation:rise 2.8s ease-in forwards;z-index:25}
+@keyframes rise{to{transform:translateY(-115vh) rotate(25deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main class="paper">
+  <span class="bg" style="top:6px;left:10px;font-size:34px">♥</span>
+  <span class="bg" style="top:70px;right:8px;font-size:26px">♥</span>
+  <span class="bg" style="bottom:12px;left:14px;font-size:28px">♥</span>
+  <span class="bg" style="bottom:60px;right:12px;font-size:36px">♥</span>
+  <h1>HANA’S</h1>
+  <p class="script">word search</p>
+  <p class="q">Can you find what I want to tell you?</p>
+  <p class="tip">Drag across the letters, or tap the first and last one.</p>
+  <div id="grid" aria-label="Word search grid"></div>
+  <section id="win" hidden>
+    <div class="big">I love you, Hana</div>
+  </section>
+</main>
+<div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-label="A message for Hana"><div class="card">
+  <p>You’re probs playing this in the morning before I’ve woke up, good morning!</p>
+  <button id="popClose">♥</button>
+</div></div>
+<div id="toast" role="status"></div>
+<script>
+const N=8,T=atob("SUxPVkVZT1U=");
+const $=s=>document.querySelector(s);
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rand=rng(2024);
+const pool="iloveyou"+"abcdefghijklmnopqrstuvwxyz";
+const letters=[];
+for(let i=0;i<N*N;i++)letters.push(pool[Math.floor(rand()*pool.length)]);
+for(let k=0;k<N;k++)letters[(N-1-k)*N+k]=T[k].toLowerCase(); // bottom-left up to top-right
+const cells=[],grid=$("#grid");
+for(let i=0;i<N*N;i++){const el=document.createElement("div");el.className="cell";el.dataset.i=i;el.textContent=letters[i];grid.appendChild(el);cells.push({el,r:Math.floor(i/N),c:i%N,ch:letters[i]})}
+
+let anchor=null,sel=[],drag=false,done=false;
+const cellAt=(x,y)=>{const e=document.elementFromPoint(x,y);return e&&e.dataset&&e.dataset.i!==undefined?cells[+e.dataset.i]:null};
+function line(a,b){
+  const dr=b.r-a.r,dc=b.c-a.c;
+  if(!(dr===0||dc===0||Math.abs(dr)===Math.abs(dc)))return null;
+  const n=Math.max(Math.abs(dr),Math.abs(dc)),sr=Math.sign(dr),sc=Math.sign(dc),out=[];
+  for(let k=0;k<=n;k++)out.push(cells[(a.r+sr*k)*N+a.c+sc*k]);
+  return out}
+function paint(){cells.forEach(c=>c.el.classList.toggle("sel",sel.includes(c)))}
+function clear(){anchor=null;sel=[];paint()}
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1800)}
+
+function check(){
+  const s=sel.map(c=>c.ch).join("").toUpperCase();
+  if(s===T||[...s].reverse().join("")===T){
+    done=true;sel.forEach(c=>{c.el.classList.remove("sel");c.el.classList.add("found")});
+    anchor=null;sel=[];$("#win").hidden=false;hearts();setTimeout(()=>{$("#pop").hidden=false;$("#popClose").focus()},1400);return}
+  grid.classList.remove("shake");void grid.offsetWidth;grid.classList.add("shake");
+  toast("Not quite. Keep looking!");clear();
+}
+
+grid.addEventListener("pointerdown",e=>{
+  if(done)return;const c=cellAt(e.clientX,e.clientY);if(!c)return;
+  e.preventDefault();
+  if(anchor&&anchor!==c){const l=line(anchor,c);if(l){sel=l;paint();check();return}}
+  anchor=c;sel=[c];drag=true;paint();
+  try{grid.setPointerCapture(e.pointerId)}catch(_){}
+});
+grid.addEventListener("pointermove",e=>{
+  if(!drag||done)return;const c=cellAt(e.clientX,e.clientY);if(!c)return;
+  const l=line(anchor,c);if(l){sel=l;paint()}
+});
+function up(){if(!drag)return;drag=false;if(sel.length>1)check()}
+grid.addEventListener("pointerup",up);
+grid.addEventListener("pointercancel",()=>{drag=false;clear()});
+
+$("#popClose").onclick=()=>{$("#pop").hidden=true};
+$("#pop").addEventListener("click",e=>{if(e.target.id==="pop")$("#pop").hidden=true});
+function hearts(){
+  for(let i=0;i<22;i++){const h=document.createElement("span");h.className="heart";h.textContent="♥";
+    h.style.left=Math.random()*100+"vw";h.style.fontSize=(16+Math.random()*24)+"px";h.style.animationDelay=(Math.random()*.9)+"s";
+    document.body.appendChild(h);setTimeout(()=>h.remove(),4000)}
+}
+</script>
+</body>
+</html>
